@@ -29,15 +29,6 @@ class Omni(Adaptor):
 
     kOmniStrikeIx, kOmniBidIx,kOmniAskIx = 0, 2, 4
 
-    class Instrument(object):
-        def __init__(self, symbol, venue, quantum, referenceTime, timezone):
-            self.symbol = symbol,
-            self.venue = venue
-            self.quantum = quantum  # Smallest difference between underlying prices 
-            # Time taken for close prices as referenced by the options each day:
-            self.referenceTime = referenceTime  
-            self.timezone = timezone  # Timezone for the referenceTime
-
     class Underlying(object):
         def __init__(self, m, n):
             self.time = np.empty(m, dtype=int)
@@ -46,10 +37,11 @@ class Omni(Adaptor):
     @staticmethod
     def index(type: Adaptor.IndexType):
         return Omni.kOmniStrikeIx if type == Adaptor.IndexType.STRIKE else (
-            Omni.kOmniBidIx if type == Adaptor.IndexType.BID else Omni.kOmniAskIx)
+            Omni.kOmniBidIx if type == Adaptor.IndexType.BID else (
+            Omni.kOmniAskIx if type == Adaptor.IndexType.ASK else Adaptor.kInvalidIndex))
 
     def __init__(self, instr, zdte, maturities, cachePath=None, cacheName=None):
-        super().__init__(instr.symbol, zdte, maturities, cachePath, cacheName)
+        super().__init__(instr, zdte, maturities, cachePath, cacheName)
 
         # Check if we have previously-memoized data already loaded
         if not np.isnan(self.chains[0].spot):
@@ -148,7 +140,7 @@ class Omni(Adaptor):
 
 def main():
     dtFmt =  '%Y%m%d'
-    instr = Omni.Instrument('SPY', 'ARCA', 0.1, timedelta(hours=16, minutes=0).total_seconds(), 'America/New_York')
+    instr = Adaptor.Instrument('SPY', 0.1, 'ARCA', timedelta(hours=16, minutes=0).total_seconds(), 'America/New_York')
     zdte = '20210301'
     maturities = ['20210303', '20210305', '20210308', '20210310']
 

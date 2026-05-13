@@ -1,6 +1,7 @@
 from os import path
 from enum import Enum
 import pickle
+import pytz
 import numpy as np
 
 class Adaptor(object):
@@ -9,7 +10,20 @@ class Adaptor(object):
 
     kCacheSuffix = '.chains'
     kDeltaCutoff = 0.0001
-    kInvalidIndex = -1
+    kInvalidIndex = 1024
+
+    class Instrument(object):
+        kMidnight = 0
+        kUTC = pytz.utc  
+
+        def __init__(self, symbol, quantum, venue=None, referenceTime=kMidnight, timezone=kUTC):
+            self.symbol = symbol,
+            self.quantum = quantum  # Ticksize; smallest difference between underlying prices 
+            self.venue = venue
+            # Time taken for close prices as referenced by the options each day:
+            self.referenceTime = referenceTime  
+            self.timezone = timezone  # Timezone for the referenceTime
+
 
     class Chain(object):
         def __init__(self, maturity):
@@ -27,10 +41,11 @@ class Adaptor(object):
     def index(type: IndexType):
         return Adaptor.kInvalidIndex
 
-    def __init__(self, symbol, zdte, maturities, cachePath=None, cacheName=None):
+    def __init__(self, instr, zdte, maturities, cachePath=None, cacheName=None):
+        self.instrument = instr
         self.cachePath = cachePath if cachePath is not None else Adaptor.cachePath
         self.cacheName = (cacheName if cacheName is not None else 
-                          symbol + '.' + str(len(maturities)) + '.' + zdte.strftime("%Y%m%d")) + Adaptor.kCacheSuffix
+                          instr.symbol + '.' + str(len(maturities)) + '.' + zdte.strftime("%Y%m%d")) + Adaptor.kCacheSuffix
         # Check if we've memoized this configuration before
         cache = path.join(self.cachePath, self.cacheName)
         if path.exists(cache):
@@ -46,4 +61,10 @@ class Adaptor(object):
         with open(path.join(self.cachePath, self.cacheName), "wb") as f:
             pickle.dump(self.chains, f)
     
+    
+class Cached(Adaptor):
+    """ Thin Adaptor facade for already-cached data """
 
+    def __init__(self, cachePath, cacheName):
+        self.cachePath = cachePath
+        self.cacheName = cacheName

@@ -28,17 +28,19 @@ class Dx(Adaptor):
 
     @staticmethod
     def index(type: Adaptor.IndexType):
-        return Dx.kDxStrikeIx if type == Adaptor.IndexType.STRIKE else (Dx.kDxBidIx if type == Adaptor.IndexType.BID else Dx.kDxAskIx)
+        return Dx.kDxStrikeIx if type == Adaptor.IndexType.STRIKE else (
+            Dx.kDxBidIx if type == Adaptor.IndexType.BID else (
+            Dx.kDxAskIx if type == Adaptor.IndexType.ASK else Adaptor.kInvalidIndex))
 
-    def __init__(self, symbol, zdte, maturities, cachePath=None, cacheName=None):
-        super().__init__(symbol, zdte, maturities, cachePath, cacheName)
+    def __init__(self, instr, zdte, maturities, cachePath=None, cacheName=None):
+        super().__init__(instr, zdte, maturities, cachePath, cacheName)
 
         # Check if we have previously-memoized data already loaded
         if not np.isnan(self.chains[0].spot):
             return
 
         dataPath = path.join(self.cachePath, 
-                             Dx.kDxFilePattern.replace(Dx.kDxSymStub, symbol).replace(Dx.kDxDateStub, zdte.strftime("%Y%m%d")))
+                             Dx.kDxFilePattern.replace(Dx.kDxSymStub, instr.symbol).replace(Dx.kDxDateStub, zdte.strftime("%Y%m%d")))
         if not path.exists(dataPath):
             raise FileNotFoundError(errno.ENOENT, strerror(errno.ENOENT), dataPath)
         
@@ -97,7 +99,8 @@ def main():
     zdte = '20231215'
     maturities = ['20231218', '20231220', '20231222', '20231226']
 
-    dx = Dx(sym, dt.strptime(zdte, dtFmt).date(), [dt.strptime(dtx, dtFmt).date() for dtx in maturities], 
+    dx = Dx(Adaptor.Instrument(sym, 0.01),
+                   dt.strptime(zdte, dtFmt).date(), [dt.strptime(dtx, dtFmt).date() for dtx in maturities], 
                    cachePath=path.join(path.dirname(path.realpath(__file__)), path.pardir, 'dat'),
                    cacheName=sym + '.MWF.DAILY.5.' + zdte)
     
